@@ -20,7 +20,8 @@
     "test:webkit": "BROWSER=webkit cucumber-js --config cucumber.js",
     "test:headed": "HEADLESS=false cucumber-js --config cucumber.js",
     "generate-reports": "generate-reports",
-    "test:fast": "SLOW_MO=0 cucumber-js --config cucumber.js"
+    "test:fast": "SLOW_MO=0 cucumber-js --config cucumber.js",
+    "test:no-token": "node tests/check-no-token.js"
   },
   "keywords": [
     "webship-js",

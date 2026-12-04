@@ -57,6 +57,7 @@ for (const feature of run(`@must-fail and not @must-fail-cleanup and (${lane})`,
     if (!last || last.result.status !== 'failed') { problems.push(`${where}: its last step ${last ? last.result.status : 'is missing'}; it must fail.`); continue; }
     const message = strip(last.result.error_message);
     if (!message.includes(wanted.trim())) { problems.push(`${where}: failed, but not with "${wanted.trim()}":\n      ${message.split('\n').slice(0, 3).join('\n      ')}`); continue; }
+    if (/Bearer\s+\S{8,}/.test(message)) { problems.push(`${where}: the failure holds a Bearer token (a request's call log).`); continue; }
     if (!/Hint:/.test(message)) { problems.push(`${where}: the failure carries no hint:\n      ${message.split('\n')[0]}`); continue; }
     console.log(`  fails as it must: ${scenario.name}\n      ${message.split('\n')[0].trim()}`);
   }

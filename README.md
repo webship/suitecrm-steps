@@ -280,8 +280,13 @@ features read them and never change them.
 ## The assertions that must fail
 
 `tests/must-fail/` holds scenarios that assert something that is not true on the test site; `npm run test:must-fail`
-runs them and checks that each fails at its last step with the message its description announces, and a hint. A step
-that cannot fail proves nothing.
+runs them and checks that each fails at its last step with the message its description announces, and a hint, and that
+no failure holds a Bearer token. A step that cannot fail proves nothing.
+
+`npm run test:no-token` checks that a failed API request never shows the managing user's token: it runs a step against
+a stand-in site on the machine that hands out a token and then drops the API request, and reads the failure, the run's
+output, the JSON report and the HTML report for it. (Playwright's error of such a request carries its call log, with the
+request's headers; the pack rethrows its first line only.)
 
 ## Logo
 

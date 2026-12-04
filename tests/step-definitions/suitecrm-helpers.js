@@ -221,6 +221,19 @@ function managerClient(world) {
  * A call of the site's REST API (V8) as the managing user, with its own request context and a token of its client: it
  * makes and removes the test content and finds the cases the steps name, and never touches the browser's session.
  */
+/**
+ * A request of the API context that did not answer (the site down, a reset): the error again with its first line only.
+ * Playwright's message carries the request's call log, its headers with it (the token), which never goes to a log.
+ */
+async function quietly(what, request) {
+  try {
+    return await request();
+  } catch (err) {
+    const first = String((err && err.message) || err).split('\n')[0].replace(/Bearer\s+\S+/g, 'Bearer …');
+    throw friendly({ message: `The site's API did not answer ${what}: ${first}`, hint: 'Is the site up at the address cucumber.js opens?' });
+  }
+}
+
 async function api(world, method, route, body) {
   if (!apiContext) {
     const { request } = require('playwright');
@@ -228,22 +241,22 @@ async function api(world, method, route, body) {
   }
   if (!token) {
     const c = managerClient(world);
-    const r = await apiContext.post(siteUrl(world, '/legacy/Api/access_token'), {
+    const r = await quietly('the token request', () => apiContext.post(siteUrl(world, '/legacy/Api/access_token'), {
       form: { grant_type: 'client_credentials', client_id: c.clientId, client_secret: c.clientSecret },
       failOnStatusCode: false,
-    });
+    }));
     const data = await r.json().catch(() => null);
     if (!r.ok() || !data || !data.access_token) {
       throw friendly({ message: `The site refused the managing user's API client (${r.status()}).`, hint: 'The client\'s file must be the one the build of the site wrote for it; the site keeps only a hash of its secret.' });
     }
     token = data.access_token;
   }
-  const r = await apiContext.fetch(siteUrl(world, '/legacy/Api/V8/' + String(route).replace(/^\/+/, '')), {
+  const r = await quietly(`${method} ${String(route).split('?')[0]}`, () => apiContext.fetch(siteUrl(world, '/legacy/Api/V8/' + String(route).replace(/^\/+/, '')), {
     method,
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' },
     data: body === undefined ? undefined : JSON.stringify(body),
     failOnStatusCode: false,
-  });
+  }));
   const text = await r.text().catch(() => '');
   if (r.status() === 401) { token = null; }
   if (r.status() >= 400) {

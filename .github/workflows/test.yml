@@ -105,6 +105,9 @@ jobs:
       - name: Run the assertions that must fail
         run: npm run test:must-fail
 
+      - name: Check a failed API request never shows the token
+        run: npm run test:no-token
+
       - name: Show the log of SuiteCRM
         if: failure()
         run: |
