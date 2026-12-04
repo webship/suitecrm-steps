@@ -37,6 +37,9 @@ jobs:
       HEADLESS: 'true'
       FORCE_COLOR: '1'
       SITE_DIR: ${{ github.workspace }}/../suitecrm-site
+      # Each scenario's count of the console lines the pack allows (README, Console), and the stack of every page error.
+      SUITECRM_CONSOLE_REPORT: '1'
+      SUITECRM_CONSOLE_DEBUG: '1'
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
