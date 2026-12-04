@@ -1,0 +1,105 @@
+{
+  "groups": [
+    "Support",
+    "Sales"
+  ],
+  "roles": {
+    "Case agent": {
+      "Cases": {
+        "access": "enabled",
+        "view": "group",
+        "list": "group",
+        "edit": "group",
+        "delete": "none",
+        "import": "none",
+        "export": "none",
+        "massupdate": "none"
+      },
+      "Accounts": {
+        "access": "enabled",
+        "view": "group",
+        "list": "group",
+        "edit": "none",
+        "delete": "none",
+        "import": "none",
+        "export": "none",
+        "massupdate": "none"
+      }
+    },
+    "Case viewer": {
+      "Cases": {
+        "access": "enabled",
+        "view": "group",
+        "list": "group",
+        "edit": "none",
+        "delete": "none",
+        "import": "none",
+        "export": "none",
+        "massupdate": "none"
+      },
+      "Accounts": {
+        "access": "enabled",
+        "view": "group",
+        "list": "group",
+        "edit": "none",
+        "delete": "none",
+        "import": "none",
+        "export": "none",
+        "massupdate": "none"
+      }
+    }
+  },
+  "users": [
+    {
+      "userName": "owner",
+      "email": "owner@example.com",
+      "first": "Owner",
+      "last": "Test",
+      "type": "admin",
+      "groups": [
+        "Support",
+        "Sales"
+      ],
+      "roles": []
+    },
+    {
+      "userName": "developer",
+      "email": "developer@example.com",
+      "first": "Developer",
+      "last": "Test",
+      "type": "regular",
+      "groups": [
+        "Support"
+      ],
+      "roles": [
+        "Case agent"
+      ]
+    },
+    {
+      "userName": "sales",
+      "email": "sales@example.com",
+      "first": "Sales",
+      "last": "Test",
+      "type": "regular",
+      "groups": [
+        "Sales"
+      ],
+      "roles": [
+        "Case agent"
+      ]
+    },
+    {
+      "userName": "viewer",
+      "email": "viewer@example.com",
+      "first": "Viewer",
+      "last": "Test",
+      "type": "regular",
+      "groups": [
+        "Support"
+      ],
+      "roles": [
+        "Case viewer"
+      ]
+    }
+  ]
+}
