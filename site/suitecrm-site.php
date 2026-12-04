@@ -227,7 +227,7 @@ function site_list($in) {
 }
 
 /** Remove for good the cases a test run left ("Webship test …"), their updates and their security group records with them,
- * and the updates of the default users whose case is gone. */
+ * and the updates of the default users whose case is empty (always says how many). */
 function tidy($in) {
   global $db;
   $gone = 0;
@@ -244,17 +244,18 @@ function tidy($in) {
     $gone++;
   }
   // A case deleted through the API (as a suite removes its cases after a scenario) keeps its updates, with their case
-  // unset: SuiteCRM unlinks them. Those the default users wrote, whose case is gone, go too: nothing can show them.
+  // unset: SuiteCRM unlinks them. Those the default users wrote whose case is empty go too: nothing can show them.
+  // Never an update of anyone else, nor one that still names a case.
   $users = "'" . implode("', '", array_map('q', DEFAULT_USERS)) . "'";
-  $r = $db->query("SELECT a.id FROM aop_case_updates a JOIN users u ON u.id = a.created_by LEFT JOIN cases c ON c.id = a.case_id AND c.deleted = 0"
-    . " WHERE c.id IS NULL AND u.user_name IN ($users)");
+  $r = $db->query("SELECT a.id FROM aop_case_updates a JOIN users u ON u.id = a.created_by"
+    . " WHERE (a.case_id IS NULL OR a.case_id = '') AND u.user_name IN ($users)");
   $orphans = array();
   while ($row = $db->fetchByAssoc($r)) { $orphans[] = q($row['id']); }
   foreach ($orphans as $id) {
     $db->query("DELETE FROM securitygroups_records WHERE record_id = '$id'");
     $db->query("DELETE FROM aop_case_updates WHERE id = '$id'");
   }
-  if ($orphans) { say('Removed ' . count($orphans) . ' update(s) of the default users whose case is gone.'); }
+  say('Removed ' . count($orphans) . ' update(s) of the default users whose case is empty.');
   if (!$gone && !$orphans) { say('Nothing a test run left.'); }
 }
 

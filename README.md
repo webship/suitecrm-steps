@@ -173,7 +173,7 @@ CUCUMBER_TAGS=@permissions npx cucumber-js         # one tag
 
 | Step | What it does |
 | --- | --- |
-| `Then I should be refused the case "…"` | The site refuses the case: "You are not authorized to view this page." for a user not in its security groups |
+| `Then I should be refused the case "…"` | The site refuses the case: "You are not authorized to view this page." for a user not in its security groups, and its route goes back from the record |
 | `Then I should not be able to change the case` | The case offers no Edit |
 
 ```gherkin
@@ -187,13 +187,15 @@ Scenario: A case of a security group the user is not in
 This pack's own suite runs in webship-js's `fail` mode: a JavaScript error or a console error fails the scenario
 (warnings are not read: SuiteCRM's Angular front end warns "Unsatisfied version … shared singleton module" on every
 page). The lines below are SuiteCRM's own, and the pack lets each through only where it comes from, matched exactly,
-and counts it in the scenario's report ("allowed: 1 unload notice of the legacy YUI bundle, …"). Anything else fails.
+and counts it in the scenario's report ("allowed: 1 unload notice of the legacy YUI bundle, …"). Anything else fails. Each was reported and agreed before it was
+allowed.
 
 | Line | Where it comes from | Where it is allowed, and why |
 | --- | --- | --- |
 | console error `Permissions policy violation: unload is not allowed in this document.` from `/legacy/cache/include/javascript/sugar_grp1_yui.js` (line 4, any `?v=` hash) | SuiteCRM's legacy YUI bundle adds an unload listener, which the browser's default policy refuses, on every page while signed in | After any step, by a hook: that message from that file and line only; any other error of that file fails |
 | page error `Cannot read properties of undefined (reading 'forEach')`, its first frame in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle, once, on logging out, with the logout done | In `When I log out` only, logged during that step; the step still checks the session is gone and the login form is back |
 | page error `TypeError: Cannot read properties of null (reading 'offsetHeight')`, its first frame `onResize` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle: a resize handler that runs late, after a route change, on an element already gone | In the five steps that change the route (`I open the case`, `I create a case`, `I should be refused the case`, `I open the case list`, `I search the cases for`), logged since that step began |
+| page error `Cannot read properties of null (reading 'item')`, its first frame `setupItemConfig` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle: its notifications store starts before its config is there, while a refused route goes back (seen on CI runners only, never locally) | In `Then I should be refused the case "…"` only, after the step saw the refusal and the route go back, logged since that step began |
 | `Failed to load resource: … 401` for `<site>/login` | The site's refusal of a wrong password | In `Then the login should be refused with "…"`, since the login was submitted |
 | `Failed to load resource: … 401` or `403` for an address holding the case's id | The site's refusal of a case of another security group | In `Then I should be refused the case "…"`, for that case's address only |
 
@@ -236,7 +238,7 @@ No scenario turns JavaScript errors off.
 - **The list's Filter remembers its last search**, and its Clear resets the form a moment after it is pressed: the
   search step types over the Subject box and waits for the list's own request with the words.
 - **A deleted case keeps its updates.** A case deleted through the API (as the suite removes its cases) leaves its
-  updates unlinked; `--tidy` removes those the default users wrote.
+  updates with their case emptied; `--tidy` (and `TIDY_ONLY=1`) removes those the default users wrote, and only those.
 - **A new user meets a setup wizard first** unless its preferences say otherwise: the build sets them as SuiteCRM's own
   user form does.
 

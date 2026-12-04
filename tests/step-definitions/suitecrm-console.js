@@ -67,11 +67,12 @@ AfterStep(function () {
 // What was let through, said in the report, so it stays in sight.
 After(function () {
   const a = this.suitecrmAllowed || {};
-  if (a.unload || a.logout || a.resize) {
+  if (a.unload || a.logout || a.resize || a.notifications) {
     const parts = [];
     if (a.unload) parts.push(`${a.unload} unload notice${a.unload === 1 ? '' : 's'} of the legacy YUI bundle`);
     if (a.logout) parts.push(`${a.logout} log-out error${a.logout === 1 ? '' : 's'} of the Angular bundle`);
     if (a.resize) parts.push(`${a.resize} resize error${a.resize === 1 ? '' : 's'} on a route change (webship-js#700)`);
+    if (a.notifications) parts.push(`${a.notifications} notifications store error${a.notifications === 1 ? '' : 's'} on a refused case`);
     const text = `allowed: ${parts.join(', ')}`;
     if (typeof this.log === 'function') this.log(text);
     if (process.env.SUITECRM_CONSOLE_REPORT) console.log(`[suitecrm-steps] ${text}`);
@@ -101,8 +102,29 @@ function stepMark(world) {
  * settled. It is counted in the report.
  */
 function allowResizeError(world, mark) {
-  const own = (world.suitecrmConsole || []).slice(mark.own).filter((c) => c.kind === 'pageerror' && c.message === RESIZE_ERROR
-    && /^\s*at \S*onResize \(https?:\/\/[^\s)]+\/dist\/main\.[0-9a-f]+\.js:\d+:\d+\)/.test(c.stack.split('\n')[1] || ''));
+  return allowPageError(world, mark, RESIZE_ERROR, /^\s*at \S*onResize \(https?:\/\/[^\s)]+\/dist\/main\.[0-9a-f]+\.js:\d+:\d+\)/, 'resize');
+}
+
+/** The error SuiteCRM's notifications store throws when it starts before its config is there. */
+const NOTIFICATIONS_ERROR = "Cannot read properties of null (reading 'item')";
+
+/**
+ * Let through, in the step that asserts a refused case (once its own assertions passed), the error SuiteCRM's
+ * notifications store throws when it starts while the refused route goes back: that message, whose first frame is
+ * setupItemConfig in the site's /dist/main.<hash>.js, logged since the mark, and nothing else. Seen on CI runners only
+ * (timing). It is counted in the report.
+ */
+function allowNotificationsError(world, mark) {
+  return allowPageError(world, mark, NOTIFICATIONS_ERROR, /^\s*at \S*setupItemConfig \(https?:\/\/[^\s)]+\/dist\/main\.[0-9a-f]+\.js:\d+:\d+\)/, 'notifications');
+}
+
+/**
+ * Let through the page errors of one message whose first stack frame matches, logged since the mark (this hook's own
+ * record holds the stack; webship-js's list holds the message), and count them under the key.
+ */
+function allowPageError(world, mark, message, firstFrame, key) {
+  const own = (world.suitecrmConsole || []).slice(mark.own).filter((c) => c.kind === 'pageerror' && c.message === message
+    && firstFrame.test(c.stack.split('\n')[1] || ''));
   if (!own.length) return 0;
   const list = world._jsErrors;
   if (!Array.isArray(list)) return 0;
@@ -110,14 +132,14 @@ function allowResizeError(world, mark) {
   const kept = list.slice(0, mark.list);
   let allowed = 0;
   for (const l of list.slice(mark.list)) {
-    if (left > 0 && l.type === 'pageerror' && l.message === RESIZE_ERROR) { left -= 1; allowed += 1; continue; }
+    if (left > 0 && l.type === 'pageerror' && l.message === message) { left -= 1; allowed += 1; continue; }
     kept.push(l);
   }
   list.length = 0;
   list.push(...kept);
   world.suitecrmAllowed = world.suitecrmAllowed || {};
-  world.suitecrmAllowed.resize = (world.suitecrmAllowed.resize || 0) + allowed;
+  world.suitecrmAllowed[key] = (world.suitecrmAllowed[key] || 0) + allowed;
   return allowed;
 }
 
-module.exports = { UNLOAD, YUI, RESIZE_ERROR, stepMark, allowResizeError };
+module.exports = { UNLOAD, YUI, RESIZE_ERROR, NOTIFICATIONS_ERROR, stepMark, allowResizeError, allowNotificationsError };

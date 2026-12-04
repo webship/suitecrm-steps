@@ -14,7 +14,7 @@ const {
   budget, exactly, tidy, open, alerts, actOrExplain, waitForValue, api, disposeApi, caseNamed, accountId, remember,
   removeCases, personNamed, consoleMark, allowConsole,
 } = require('./suitecrm-helpers');
-const { stepMark, allowResizeError } = require('./suitecrm-console');
+const { stepMark, allowResizeError, allowNotificationsError } = require('./suitecrm-console');
 
 /** SuiteCRM's statuses of a case, by the name its list shows: their value and the state they belong to. */
 const STATUSES = {
@@ -372,8 +372,15 @@ Then(/^(I |we )*should be refused the case "([^"]*)"$/, async function (pronounC
   if (!result.ok || shownCase === name) {
     throw friendly({ message: `Expected the case #${c.number} ("${name}") to be refused, but ${shownCase === name ? 'the site shows it' : 'the site says nothing of it'}.`, hint: 'The site refuses a case of a security group the user is not in: "You are not authorized to view this page."' });
   }
-  // The refusal is there: the site's late resize handler on this route change, if it threw (webship-js#700).
+  // And the route goes back: the site leaves the refused record's address.
+  const back = await waitForValue(async () => this.page.url(), (u) => !u.includes(c.id), budget(this));
+  if (!back.ok) {
+    throw friendly({ message: `Expected the site to leave the refused case #${c.number}, but it stays at ${back.value}.`, hint: 'After its refusal the site goes back from the record\'s address.' });
+  }
+  // The refusal is there: the site's late resize handler on this route change, if it threw (webship-js#700), and its
+  // notifications store starting before its config while the route goes back (README, Console).
   allowResizeError(this, resizeMark);
+  allowNotificationsError(this, resizeMark);
   // The site may log its refusal of that case's address: only those lines, for that case only.
   allowConsole(this, mark, [
     (l) => /^Failed to load resource: the server responded with a status of 40[13]\b/.test(l.message) && (l.url || '').includes(c.id),
