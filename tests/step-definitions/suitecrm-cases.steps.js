@@ -14,7 +14,7 @@ const {
   budget, exactly, tidy, open, alerts, actOrExplain, waitForValue, api, disposeApi, caseNamed, accountId, remember,
   removeCases, personNamed, consoleMark, allowConsole,
 } = require('./suitecrm-helpers');
-const { stepMark, allowResizeError, allowNotificationsError } = require('./suitecrm-console');
+const { stepMark, allowRouteChange } = require('./suitecrm-console');
 
 /** SuiteCRM's statuses of a case, by the name its list shows: their value and the state they belong to. */
 const STATUSES = {
@@ -175,9 +175,9 @@ When(/^(I |we )*create a case "([^"]*)"(?: with the description "([^"]*)")?$/, a
   const id = page.url().match(/#\/cases\/record\/([0-9a-f-]{36})/)[1];
   this.suitecrm = Object.assign(this.suitecrm || {}, { case: { id, name } });
   await waitForRecord(this);
-  // The new case is there: the site's late resize handler on this route change (the form to the record), if it threw
-  // (webship-js#700).
-  allowResizeError(this, mark);
+  // The new case is there: what the site's front end may log on this route change, the form to the record (README,
+  // Console: the late resize handler, webship-js#700, and the notifications store starting before its config).
+  allowRouteChange(this, mark);
 });
 
 // ---------------------------------------------------------------------------
@@ -199,8 +199,8 @@ When(/^(I |we )*open the case "([^"]*)"$/, async function (pronounCase, name) {
   const mark = stepMark(this);
   await showCase(this, c);
   await actOrExplain('open the case', name, () => waitForRecord(this), 'To assert a refusal, use Then I should be refused the case "…".');
-  // The record is there: the site's late resize handler on this route change, if it threw (webship-js#700).
-  allowResizeError(this, mark);
+  // The record is there: what the site's front end may log on this route change (README, Console).
+  allowRouteChange(this, mark);
 });
 
 /**
@@ -377,10 +377,9 @@ Then(/^(I |we )*should be refused the case "([^"]*)"$/, async function (pronounC
   if (!back.ok) {
     throw friendly({ message: `Expected the site to leave the refused case #${c.number}, but it stays at ${back.value}.`, hint: 'After its refusal the site goes back from the record\'s address.' });
   }
-  // The refusal is there: the site's late resize handler on this route change, if it threw (webship-js#700), and its
-  // notifications store starting before its config while the route goes back (README, Console).
-  allowResizeError(this, resizeMark);
-  allowNotificationsError(this, resizeMark);
+  // The refusal is there and the route went back: what the site's front end may log on this route change (README,
+  // Console).
+  allowRouteChange(this, resizeMark);
   // The site may log its refusal of that case's address: only those lines, for that case only.
   allowConsole(this, mark, [
     (l) => /^Failed to load resource: the server responded with a status of 40[13]\b/.test(l.message) && (l.url || '').includes(c.id),

@@ -6,7 +6,7 @@
 const { When, Then } = require('@cucumber/cucumber');
 const { friendly } = require('webship-js/tests/step-definitions/webship');
 const { budget, tidy, open, waitForValue } = require('./suitecrm-helpers');
-const { stepMark, allowResizeError } = require('./suitecrm-console');
+const { stepMark, allowRouteChange } = require('./suitecrm-console');
 
 /** The subjects of the cases the list on screen shows. */
 async function rows(page) {
@@ -49,8 +49,8 @@ When(/^(I |we )*open the case list$/, async function (pronounCase) {
   await openFilter(this);
   await page.locator('button').filter({ hasText: /^\s*Clear\s*$/ }).first().click();
   await andTheList(this, () => page.locator('button').filter({ hasText: /^\s*Search\s*$/ }).first().click());
-  // The list is there: the site's late resize handler on this route change, if it threw (webship-js#700).
-  allowResizeError(this, mark);
+  // The list is there: what the site's front end may log on this route change (README, Console).
+  allowRouteChange(this, mark);
 });
 
 /**
@@ -83,8 +83,8 @@ When(/^(I |we )*search the cases for "([^"]*)"$/, async function (pronounCase, w
   }
   if (!answered) throw friendly({ message: `The case list did not search for "${words}".`, hint: 'The Filter\'s Search sends the list\'s request with the Subject typed.' });
   await page.waitForTimeout(500);
-  // The list answered: the site's late resize handler on this route change, if it threw (webship-js#700).
-  allowResizeError(this, mark);
+  // The list answered: what the site's front end may log on this route change (README, Console).
+  allowRouteChange(this, mark);
 });
 
 /**

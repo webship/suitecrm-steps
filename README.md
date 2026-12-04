@@ -195,12 +195,15 @@ allowed.
 | console error `Permissions policy violation: unload is not allowed in this document.` from `/legacy/cache/include/javascript/sugar_grp1_yui.js` (line 4, any `?v=` hash) | SuiteCRM's legacy YUI bundle adds an unload listener, which the browser's default policy refuses, on every page while signed in | After any step, by a hook: that message from that file and line only; any other error of that file fails |
 | page error `Cannot read properties of undefined (reading 'forEach')`, its first frame in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle, once, on logging out, with the logout done | In `When I log out` only, logged during that step; the step still checks the session is gone and the login form is back |
 | page error `TypeError: Cannot read properties of null (reading 'offsetHeight')`, its first frame `onResize` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle: a resize handler that runs late, after a route change, on an element already gone | In the five steps that change the route (`I open the case`, `I create a case`, `I should be refused the case`, `I open the case list`, `I search the cases for`), logged since that step began |
-| page error `Cannot read properties of null (reading 'item')`, its first frame `setupItemConfig` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle: its notifications store starts before its config is there, while a refused route goes back (seen on CI runners only, never locally) | In `Then I should be refused the case "…"` only, after the step saw the refusal and the route go back, logged since that step began |
+| page error `Cannot read properties of null (reading 'item')`, its first frame `setupItemConfig` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle, on a route change (SuiteCRM's notifications store starts before its config has loaded); seen on CI runners only, never locally, with no timer of the harness in its stack | In the same five route-changing steps as the resize error, after each step's own assertions, logged since that step began |
 | `Failed to load resource: … 401` for `<site>/login` | The site's refusal of a wrong password | In `Then the login should be refused with "…"`, since the login was submitted |
 | `Failed to load resource: … 401` or `403` for an address holding the case's id | The site's refusal of a case of another security group | In `Then I should be refused the case "…"`, for that case's address only |
 
 **Only in Playwright's Chromium.** These lines were found by Playwright's own Chromium (headless, as CI runs it). The
 same screens opened in Chrome through the Playwright MCP browser logged none of the first three.
+
+**Timing under the harness.** The resize error and the notifications store error show only under webship-js and on
+CI runners: both come from SuiteCRM's front end catching up after a route change.
 
 **The resize error and webship-js's timers.** The third line shows only when webship-js tracks the page's timers (its
 smart wait wraps `setTimeout`): its stack runs through that wrapper. The same steps in plain Playwright, without
@@ -208,8 +211,8 @@ webship-js, logged it 0 times in 3 rounds, also with viewport changes. The wrapp
 `setTimeout` in a real page and behaves the same in all 8 checks (a cleared timer does not run, whether cleared
 directly, from another timer or through a saved reference; extra arguments and `this` kept; string callbacks run and are
 cancelled; the id is a number; the delay is unchanged), so it is a timing difference, not a fault of the wrapper:
-[webship/webship-js#700](https://github.com/webship/webship-js/issues/700) looks into it. The allowance goes when that
-is settled.
+[webship/webship-js#700](https://github.com/webship/webship-js/issues/700) looks into it. The notifications store error is not from a timer (its stack holds none of the harness's), so it is a second example of
+the timing difference there, not of the wrapper. The allowances go when that is settled.
 
 No scenario turns JavaScript errors off.
 

@@ -72,7 +72,7 @@ After(function () {
     if (a.unload) parts.push(`${a.unload} unload notice${a.unload === 1 ? '' : 's'} of the legacy YUI bundle`);
     if (a.logout) parts.push(`${a.logout} log-out error${a.logout === 1 ? '' : 's'} of the Angular bundle`);
     if (a.resize) parts.push(`${a.resize} resize error${a.resize === 1 ? '' : 's'} on a route change (webship-js#700)`);
-    if (a.notifications) parts.push(`${a.notifications} notifications store error${a.notifications === 1 ? '' : 's'} on a refused case`);
+    if (a.notifications) parts.push(`${a.notifications} notifications store error${a.notifications === 1 ? '' : 's'} on a route change`);
     const text = `allowed: ${parts.join(', ')}`;
     if (typeof this.log === 'function') this.log(text);
     if (process.env.SUITECRM_CONSOLE_REPORT) console.log(`[suitecrm-steps] ${text}`);
@@ -109,10 +109,10 @@ function allowResizeError(world, mark) {
 const NOTIFICATIONS_ERROR = "Cannot read properties of null (reading 'item')";
 
 /**
- * Let through, in the step that asserts a refused case (once its own assertions passed), the error SuiteCRM's
- * notifications store throws when it starts while the refused route goes back: that message, whose first frame is
+ * Let through, in a step that changes the site's route (once its own assertions passed), the error SuiteCRM's
+ * notifications store throws when it starts before its config has loaded: that message, whose first frame is
  * setupItemConfig in the site's /dist/main.<hash>.js, logged since the mark, and nothing else. Seen on CI runners only
- * (timing). It is counted in the report.
+ * (timing; no timer of the harness in its stack). It is counted in the report.
  */
 function allowNotificationsError(world, mark) {
   return allowPageError(world, mark, NOTIFICATIONS_ERROR, /^\s*at \S*setupItemConfig \(https?:\/\/[^\s)]+\/dist\/main\.[0-9a-f]+\.js:\d+:\d+\)/, 'notifications');
@@ -142,4 +142,12 @@ function allowPageError(world, mark, message, firstFrame, key) {
   return allowed;
 }
 
-module.exports = { UNLOAD, YUI, RESIZE_ERROR, NOTIFICATIONS_ERROR, stepMark, allowResizeError, allowNotificationsError };
+/**
+ * The two lines a route change of SuiteCRM's front end may log, each let through as above: the late resize handler
+ * (webship-js#700) and the notifications store starting before its config. For the five steps that change the route.
+ */
+function allowRouteChange(world, mark) {
+  return allowResizeError(world, mark) + allowNotificationsError(world, mark);
+}
+
+module.exports = { UNLOAD, YUI, RESIZE_ERROR, NOTIFICATIONS_ERROR, stepMark, allowResizeError, allowNotificationsError, allowRouteChange };
