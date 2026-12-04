@@ -1,0 +1,78 @@
+{
+  "accounts": [
+    {
+      "name": "Webship Customer",
+      "groups": [
+        "Support",
+        "Sales"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "The login page does not keep the user name",
+      "description": "After a wrong password the form is empty again.",
+      "account": "Webship Customer",
+      "groups": [
+        "Support"
+      ],
+      "assignee": "developer",
+      "status": "Open_Assigned",
+      "updates": [
+        {
+          "by": "developer",
+          "text": "Reproduced on the test site."
+        },
+        {
+          "by": "owner",
+          "text": "The session cookie is set too late.",
+          "internal": true
+        }
+      ]
+    },
+    {
+      "name": "Exported reports have no date",
+      "description": "The CSV export has no date column.",
+      "account": "Webship Customer",
+      "groups": [
+        "Support"
+      ]
+    },
+    {
+      "name": "Attachments larger than 2 MB fail",
+      "description": "A 3 MB file gives an error page.",
+      "account": "Webship Customer",
+      "groups": [
+        "Support"
+      ],
+      "assignee": "developer",
+      "status": "Closed_Closed",
+      "updates": [
+        {
+          "by": "developer",
+          "text": "Fixed in the upload settings."
+        }
+      ]
+    },
+    {
+      "name": "The upload error page has no way back",
+      "description": "The error page has no link back to the form.",
+      "account": "Webship Customer",
+      "groups": [
+        "Support"
+      ],
+      "assignee": "owner",
+      "status": "Open_Pending Input"
+    },
+    {
+      "name": "The release checklist of the site",
+      "description": "The checklist for the next release.",
+      "account": "Webship Customer",
+      "groups": [
+        "Sales"
+      ],
+      "assignee": "sales",
+      "status": "Open_Assigned"
+    }
+  ]
+}
