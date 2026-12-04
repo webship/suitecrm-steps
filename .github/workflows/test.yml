@@ -87,20 +87,47 @@ jobs:
       - name: Run the test suite
         run: npx cucumber-js
 
+      - name: Check the run left each user's case list unfiltered (no saved filter on the site)
+        run: |
+          COUNTS_ONLY=1 .github/scripts/build-ddev-site.sh | grep -x 'saved_list_filters: 0'
+          npm run test:lists-left
+
       - name: Remove what the run left, and check it left the site as it found it (cases, case updates, users, security groups, roles, accounts)
         run: |
+          KEYS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/keys-before-tidy-1.txt"
           TIDY_ONLY=1 .github/scripts/build-ddev-site.sh
+          KEYS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/keys-after-tidy-1.txt"
+          diff -u "$RUNNER_TEMP/keys-before-tidy-1.txt" "$RUNNER_TEMP/keys-after-tidy-1.txt"
           COUNTS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/counts-run-1.txt"
           diff -u "$RUNNER_TEMP/counts-built.txt" "$RUNNER_TEMP/counts-run-1.txt"
 
       - name: Run the test suite again (on a site it left as it found it)
         run: npx cucumber-js
 
+      - name: Check the second run left each user's case list unfiltered (no saved filter on the site)
+        run: |
+          COUNTS_ONLY=1 .github/scripts/build-ddev-site.sh | grep -x 'saved_list_filters: 0'
+          npm run test:lists-left
+
       - name: Remove what the second run left, and check it left the site as it found it
         run: |
+          KEYS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/keys-before-tidy-2.txt"
           TIDY_ONLY=1 .github/scripts/build-ddev-site.sh
+          KEYS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/keys-after-tidy-2.txt"
+          diff -u "$RUNNER_TEMP/keys-before-tidy-2.txt" "$RUNNER_TEMP/keys-after-tidy-2.txt"
           COUNTS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/counts-run-2.txt"
           diff -u "$RUNNER_TEMP/counts-built.txt" "$RUNNER_TEMP/counts-run-2.txt"
+
+      - name: Check the tidy resets a saved list filter left on purpose, and keeps every other preference
+        run: |
+          node tests/leave-filter.js developer
+          COUNTS_ONLY=1 .github/scripts/build-ddev-site.sh | grep -x 'saved_list_filters: 1'
+          KEYS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/keys-before-reset.txt"
+          TIDY_ONLY=1 .github/scripts/build-ddev-site.sh | grep -x 'Reset the saved Cases list filter of 1 default user(s).'
+          KEYS_ONLY=1 .github/scripts/build-ddev-site.sh > "$RUNNER_TEMP/keys-after-reset.txt"
+          diff -u "$RUNNER_TEMP/keys-before-reset.txt" "$RUNNER_TEMP/keys-after-reset.txt"
+          COUNTS_ONLY=1 .github/scripts/build-ddev-site.sh | grep -x 'saved_list_filters: 0'
+          npm run test:lists-left
 
       - name: Run the assertions that must fail
         run: npm run test:must-fail

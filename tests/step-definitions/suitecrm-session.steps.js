@@ -12,6 +12,7 @@ const {
   budget, open, alerts, waitForValue, resolveUser, whoAmI, isAccount, dropSession, submitLogin, signInAs, siteRoot,
   consoleMark, allowConsole,
 } = require('./suitecrm-helpers');
+const { stepMark, allowNotificationsError } = require('./suitecrm-console');
 
 /**
  * Log in with an account of the users registry in cucumber.js (`worldParameters.users`), by its handle, and make sure
@@ -25,7 +26,10 @@ const {
  *
  */
 Given(/^(I am|we are) a logged in user with the "([^"]*)" user$/, async function (pronounCase, handle) {
+  const mark = stepMark(this);
   await signInAs(this, handle);
+  // Signed in: the notifications store starting before its config on the way in (README, Console).
+  allowNotificationsError(this, mark);
 });
 
 /**
@@ -42,7 +46,11 @@ Given(/^(I am|we are) a logged in user with the "([^"]*)" user$/, async function
 When(/^(I |we )*log in with the "([^"]*)" user$/, async function (pronounCase, handle) {
   const user = resolveUser(this, handle);
   await dropSession(this);
+  const mark = stepMark(this);
   await submitLogin(this, user.username, user.password);
+  // Only once the session is the account's: the notifications store starting before its config on the way in
+  // (README, Console). A login that did not go through lets nothing through.
+  if (isAccount(await whoAmI(this), user)) allowNotificationsError(this, mark);
 });
 
 /**
@@ -88,6 +96,7 @@ Given(/^(I am|we are) not logged in$/, async function (pronounCase) {
  */
 When(/^(I |we )*log out$/, async function (pronounCase) {
   if (!(await whoAmI(this))) return;
+  const routeMark = stepMark(this);
   if (!this.page.url().startsWith(siteRoot(this))) await open(this, '#/home');
   const page = this.page;
   const mark = consoleMark(this);
@@ -112,6 +121,9 @@ When(/^(I |we )*log out$/, async function (pronounCase) {
     this.suitecrmAllowed = this.suitecrmAllowed || {};
     this.suitecrmAllowed.logout = (this.suitecrmAllowed.logout || 0) + allowed;
   }
+  // The session gone and the form back (above): the notifications store starting before its config on the route
+  // change (README, Console).
+  allowNotificationsError(this, routeMark);
 });
 
 /** The error SuiteCRM's Angular bundle throws on logging out. */
