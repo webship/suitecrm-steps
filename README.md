@@ -233,8 +233,9 @@ No scenario turns JavaScript errors off.
   about a group read the sample cases, each in one group only.
 - **Failed logins are throttled.** SuiteCRM refuses a login after 5 failed logins of a user name from one address in 30
   minutes, as shipped (`LOGIN_THROTTLING_MAX_ATTEMPTS`, `LOGIN_THROTTLING_IP_LOGIN_MAX_ATTEMPTS`,
-  `LOGIN_THROTTLING_INTERVAL` in its `.env`). The count is kept in PHP's memory cache: `cache:pool:clear` does not reset
-  it, restarting the site does. The suite has one failed login, for a user name no one has.
+  `LOGIN_THROTTLING_INTERVAL` in its `.env`). The count is kept in SuiteCRM's `cache.rate_limiter` pool, in memory and
+  in files, so it outlives a restart of the site: it ends when the 30 minutes pass. The suite has one failed login, for a
+  user name no one has, so more than 5 runs in 30 minutes against one site trip it.
 - **The list's Filter remembers its last search**, and its Clear resets the form a moment after it is pressed: the
   search step types over the Subject box and waits for the list's own request with the words.
 - **A deleted case keeps its updates.** A case deleted through the API (as the suite removes its cases) leaves its
