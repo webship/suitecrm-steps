@@ -3,10 +3,10 @@
 // List step definitions: the case list and its search (the Filter's Subject, which matches the start of a case's
 // subject). The list shows the cases the session may see.
 
-const { When, Then } = require('@cucumber/cucumber');
+const { When, Then, After } = require('@cucumber/cucumber');
 const { friendly } = require('webship-js/tests/step-definitions/webship');
-const { budget, tidy, open, waitForValue } = require('./suitecrm-helpers');
-const { stepMark, allowRouteChange } = require('./suitecrm-console');
+const { budget, tidy, open, waitForValue, whoAmI, signInAs } = require('./suitecrm-helpers');
+const { stepMark, allowRouteChange, dropUnloadNotices } = require('./suitecrm-console');
 
 /** The subjects of the cases the list on screen shows. */
 async function rows(page) {
@@ -82,6 +82,9 @@ When(/^(I |we )*search the cases for "([^"]*)"$/, async function (pronounCase, w
     answered = await Promise.all([page.waitForResponse(carries, { timeout: budget(this) }).then(() => true).catch(() => false), search.click()]).then((r) => r[0]);
   }
   if (!answered) throw friendly({ message: `The case list did not search for "${words}".`, hint: 'The Filter\'s Search sends the list\'s request with the Subject typed.' });
+  // SuiteCRM keeps the list's last filter for the user, on the site: the scenario clears it again after it (below).
+  const who = await whoAmI(this);
+  if (who) this.suitecrm = Object.assign(this.suitecrm || {}, { searchedAs: who.username });
   await page.waitForTimeout(500);
   // The list answered: what the site's front end may log on this route change (README, Console).
   allowRouteChange(this, mark);
@@ -121,4 +124,58 @@ Then(/^the case list should( not)? show "([^"]*)"$/, async function (notCase, na
 Then(/^the case list should be empty$/, async function () {
   const result = await waitForValue(() => rows(this.page), (list) => list.length === 0, budget(this));
   if (!result.ok) throw friendly({ message: `Expected the case list to be empty, but it shows ${result.value.map((r) => `"${r}"`).join(', ')}.`, hint: 'Search for words no subject starts with.' });
+});
+
+/** Does a request save the user's UI preferences with a Cases list filter that holds no value? */
+function savesClearedFilter(request) {
+  const data = request.postData() || '';
+  if (!/\/api\/graphql/.test(request.url()) || !data.includes('save-ui-user-preferences')) return false;
+  try {
+    const prefs = JSON.parse(data).variables.input.options.preferences;
+    const filters = prefs['cases-listview-current-filters'] || {};
+    return Object.values(filters).every((f) => Object.values((f.criteria && f.criteria.filters) || {})
+      .every((field) => !(field.values || []).some((v) => v !== '' && v !== null)));
+  } catch (_) { return false; }
+}
+
+/**
+ * The case list's Filter cleared and searched, as a person does, and the site's own save of that (SuiteCRM saves the
+ * list's filter for the user a moment later, in a request of its own): waited for, so the cleared filter is what the
+ * site keeps.
+ */
+async function clearFilter(world) {
+  const page = world.page;
+  await open(world, '#/cases');
+  await page.locator('table').first().waitFor({ state: 'visible', timeout: budget(world) * 2 });
+  await openFilter(world);
+  const saved = page.waitForResponse((r) => savesClearedFilter(r.request()), { timeout: budget(world) * 2 }).then(() => true).catch(() => false);
+  await page.locator('button').filter({ hasText: /^\s*Clear\s*$/ }).first().click();
+  await andTheList(world, () => page.locator('button').filter({ hasText: /^\s*Search\s*$/ }).first().click());
+  if (!(await saved)) throw new Error('the site did not save the cleared filter');
+}
+
+// After a scenario that searched the case list: SuiteCRM keeps that search as the user's list filter on the site, and
+// the next person to log in as that user would meet a filtered (or empty) list. The filter is cleared again, as that
+// user, the way a person does (Filter, Clear, Search); what the site's front end logs on it goes through the same
+// allowances as in the steps (README, Console). A failure is reported, not failed: --tidy resets the filter too.
+After(async function () {
+  const username = this.suitecrm && this.suitecrm.searchedAs;
+  if (!username || !this.page) return;
+  this.suitecrm.searchedAs = null;
+  const mark = stepMark(this);
+  try {
+    const who = await whoAmI(this);
+    if (!who || who.username !== username) {
+      const users = (this.parameters && this.parameters.users) || {};
+      const handle = Object.keys(users).find((h) => users[h] && users[h].username === username);
+      if (!handle) return;
+      await signInAs(this, handle);
+    }
+    await clearFilter(this);
+  } catch (err) {
+    console.warn(`The case list's filter of ${username} could not be cleared after the scenario: ${String(err.message || err).split('\n')[0]}`);
+  } finally {
+    allowRouteChange(this, mark);
+    dropUnloadNotices(this);
+  }
 });

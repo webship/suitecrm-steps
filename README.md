@@ -195,7 +195,7 @@ allowed.
 | console error `Permissions policy violation: unload is not allowed in this document.` from `/legacy/cache/include/javascript/sugar_grp1_yui.js` (line 4, any `?v=` hash) | SuiteCRM's legacy YUI bundle adds an unload listener, which the browser's default policy refuses, on every page while signed in | After any step, by a hook: that message from that file and line only; any other error of that file fails |
 | page error `Cannot read properties of undefined (reading 'forEach')`, its first frame in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle, once, on logging out, with the logout done | In `When I log out` only, logged during that step; the step still checks the session is gone and the login form is back |
 | page error `TypeError: Cannot read properties of null (reading 'offsetHeight')`, its first frame `onResize` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle: a resize handler that runs late, after a route change, on an element already gone | In the five steps that change the route (`I open the case`, `I create a case`, `I should be refused the case`, `I open the case list`, `I search the cases for`), logged since that step began |
-| page error `Cannot read properties of null (reading 'item')`, its first frame `setupItemConfig` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle, on a route change (SuiteCRM's notifications store starts before its config has loaded); seen on CI runners only, never locally, with no timer of the harness in its stack | In the same five route-changing steps as the resize error, after each step's own assertions, logged since that step began |
+| page error `Cannot read properties of null (reading 'item')`, its first frame `setupItemConfig` in `/dist/main.<hash>.js` | SuiteCRM's Angular bundle, on a route change, a login or a logout included (SuiteCRM's notifications store starts before its config has loaded); seen on CI runners and, rarely, locally, with no timer of the harness in its stack | In the five route-changing steps and in `I am a logged in user with the "…" user`, `I log in with the "…" user` and `I log out`, after each step's own checks (the session is the account's; the session gone and the form back), logged since that step began |
 | `Failed to load resource: … 401` for `<site>/login` | The site's refusal of a wrong password | In `Then the login should be refused with "…"`, since the login was submitted |
 | `Failed to load resource: … 401` or `403` for an address holding the case's id | The site's refusal of a case of another security group | In `Then I should be refused the case "…"`, for that case's address only |
 
@@ -243,6 +243,11 @@ No scenario turns JavaScript errors off.
   search step types over the Subject box and waits for the list's own request with the words.
 - **A deleted case keeps its updates.** A case deleted through the API (as the suite removes its cases) leaves its
   updates with their case emptied; `--tidy` (and `TIDY_ONLY=1`) removes those the default users wrote, and only those.
+- **The case list keeps its last filter for the user, on the site.** A search a scenario left there would show the next
+  person to log in as that user a filtered (or empty) list. After a scenario that searched, the pack clears the filter
+  again as that user (the Filter's Clear, then Search); `--tidy` (and `TIDY_ONLY=1`) resets the default users' saved
+  filter too, and `npm run test:lists-left`, which CI runs after each run, checks every user's list shows its sample
+  cases unfiltered.
 - **A new user meets a setup wizard first** unless its preferences say otherwise: the build sets them as SuiteCRM's own
   user form does.
 

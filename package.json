@@ -21,7 +21,8 @@
     "test:headed": "HEADLESS=false cucumber-js --config cucumber.js",
     "generate-reports": "generate-reports",
     "test:fast": "SLOW_MO=0 cucumber-js --config cucumber.js",
-    "test:no-token": "node tests/check-no-token.js"
+    "test:no-token": "node tests/check-no-token.js",
+    "test:lists-left": "node tests/check-lists-left.js"
   },
   "keywords": [
     "webship-js",

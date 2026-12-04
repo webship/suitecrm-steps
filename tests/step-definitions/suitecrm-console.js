@@ -50,18 +50,23 @@ BeforeStep(function ({ pickleStep }) {
   this.suitecrmStep = pickleStep ? pickleStep.text : '';
 });
 
-// After each step: the YUI unload notices that step's pages logged leave webship-js's list, counted; nothing else does.
-AfterStep(function () {
-  if (this.page) listen(this, this.page);
-  const list = this._jsErrors;
+/** The YUI unload notices the pages logged leave webship-js's list, counted; nothing else does. */
+function dropUnloadNotices(world) {
+  if (world.page) listen(world, world.page);
+  const list = world._jsErrors;
   if (!Array.isArray(list)) return;
   const kept = [];
   for (const l of list) {
-    if (isUnloadNotice(this, l)) { this.suitecrmAllowed.unload += 1; continue; }
+    if (isUnloadNotice(world, l)) { world.suitecrmAllowed.unload += 1; continue; }
     kept.push(l);
   }
   list.length = 0;
   list.push(...kept);
+}
+
+// After each step: that step's unload notices.
+AfterStep(function () {
+  dropUnloadNotices(this);
 });
 
 // What was let through, said in the report, so it stays in sight.
@@ -150,4 +155,4 @@ function allowRouteChange(world, mark) {
   return allowResizeError(world, mark) + allowNotificationsError(world, mark);
 }
 
-module.exports = { UNLOAD, YUI, RESIZE_ERROR, NOTIFICATIONS_ERROR, stepMark, allowResizeError, allowNotificationsError, allowRouteChange };
+module.exports = { UNLOAD, YUI, RESIZE_ERROR, NOTIFICATIONS_ERROR, stepMark, allowResizeError, allowNotificationsError, allowRouteChange, dropUnloadNotices };

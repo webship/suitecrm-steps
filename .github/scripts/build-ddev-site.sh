@@ -13,7 +13,10 @@
 #
 #   SITE_DIR=<folder>   where the project goes (default: ../suitecrm-site beside the pack)
 #   COUNTS_ONLY=1       build nothing: print what the site holds, one count a line (a run must leave them as it found them)
-#   TIDY_ONLY=1         build nothing: remove for good what a run left ("Webship test …" cases, with their updates)
+#   TIDY_ONLY=1         build nothing: remove for good what a run left ("Webship test …" cases, with their updates,
+#                       and the default users' saved Cases list filter)
+#   KEYS_ONLY=1         build nothing: print the names of the default users' preferences (CI compares them around a
+#                       tidy, which may change only the saved list filter inside one of them)
 #
 # The site answers at https://suitecrmsteps.ddev.site, the address cucumber.js opens by default.
 set -euo pipefail
@@ -39,9 +42,13 @@ if [ "${COUNTS_ONLY:-}" = 1 ] ; then
   echo '{}' | site counts | tr -d '\r' | grep '^{' | python3 -c 'import json, sys; [print("%s: %s" % kv) for kv in sorted(json.load(sys.stdin).items())]'
   exit 0
 fi
-if [ "${TIDY_ONLY:-}" = 1 ] ; then
-  echo '{}' | site tidy
+if [ "${KEYS_ONLY:-}" = 1 ] ; then
+  echo '{}' | site preference-keys | tr -d '\r' | grep '^{'
   exit 0
+fi
+if [ "${TIDY_ONLY:-}" = 1 ] ; then
+  echo '{}' | site tidy | tr -d '\r'
+  exit "${PIPESTATUS[1]}"
 fi
 
 mkdir -p "${SITE_DIR}/${FILES}" "${SITE_DIR}/.ddev/php"

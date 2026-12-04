@@ -197,6 +197,71 @@ function sample($in) {
   }
 }
 
+/**
+ * A user's global preferences, straight from their stored row (SuiteCRM keeps another user's preferences apart from
+ * the session's, and its setPreference() would save only what the session holds: never used here for another user).
+ */
+function global_preferences_of($userId) {
+  global $db;
+  $r = $db->query("SELECT id, contents FROM user_preferences WHERE assigned_user_id = " . $db->quoted($userId) . " AND category = 'global' AND deleted = 0");
+  $row = $db->fetchByAssoc($r);
+  if (!$row) { return array(null, null); }
+  $contents = unserialize(base64_decode($row['contents']), array('allowed_classes' => false));
+  return array($row['id'], is_array($contents) ? $contents : null);
+}
+
+/** A stored preferences row's contents, as stored (for the copy before an edit). */
+function stored_preferences_row($rowId) {
+  global $db;
+  $row = $db->fetchByAssoc($db->query("SELECT contents FROM user_preferences WHERE id = " . $db->quoted($rowId)));
+  return $row ? $row['contents'] : null;
+}
+
+/** The names of the default users' global preferences, sorted (read only): CI compares them around a tidy. */
+function preference_keys($in) {
+  $keys = array();
+  foreach (DEFAULT_USERS as $name) {
+    $u = BeanFactory::newBean('Users');
+    if (!$u->retrieve_by_string_fields(array('user_name' => $name))) { continue; }
+    [, $prefs] = global_preferences_of($u->id);
+    $names = array_keys((array) $prefs);
+    sort($names);
+    $keys[$name] = $names;
+  }
+  out($keys);
+}
+
+/**
+ * Does a user's saved Cases list filter hold a value? SuiteCRM 8 keeps the list's last filter for the user, in the
+ * "ui" entry of the user's global preferences (cases-listview-current-filters): a search left there shows the next
+ * person a filtered list.
+ */
+function list_filter_of(array $prefs) {
+  $ui = json_decode((string) ($prefs['ui'] ?? ''), true);
+  if (!is_array($ui) || empty($ui['cases-listview-current-filters'])) { return array($ui, false); }
+  $set = false;
+  foreach ((array) $ui['cases-listview-current-filters'] as $filter) {
+    foreach ((array) ($filter['criteria']['filters'] ?? array()) as $field) {
+      foreach ((array) ($field['values'] ?? array()) as $value) { if ($value !== '' && $value !== null && $value !== array()) { $set = true; } }
+    }
+  }
+  return array($ui, $set);
+}
+
+/** The default users whose saved Cases list filter holds a value: their preferences row, its contents and their "ui". */
+function filtered_default_users() {
+  $users = array();
+  foreach (DEFAULT_USERS as $name) {
+    $u = BeanFactory::newBean('Users');
+    if (!$u->retrieve_by_string_fields(array('user_name' => $name))) { continue; }
+    [$rowId, $prefs] = global_preferences_of($u->id);
+    if (!$rowId || !$prefs) { continue; }
+    [$ui, $set] = list_filter_of($prefs);
+    if ($set) { $users[] = array($rowId, $prefs, $ui); }
+  }
+  return $users;
+}
+
 function count_of($sql) {
   global $db;
   $row = $db->fetchByAssoc($db->query($sql));
@@ -209,6 +274,7 @@ function counts($in) {
     'cases' => count_of("SELECT COUNT(*) c FROM cases WHERE deleted = 0"),
     'open' => count_of("SELECT COUNT(*) c FROM cases WHERE deleted = 0 AND state = 'Open'"),
     'updates' => count_of("SELECT COUNT(*) c FROM aop_case_updates WHERE deleted = 0"),
+    'saved_list_filters' => count(filtered_default_users()),
     'users' => count_of("SELECT COUNT(*) c FROM users WHERE deleted = 0 AND status = 'Active' AND (is_group = 0 OR is_group IS NULL) AND (portal_only = 0 OR portal_only IS NULL)"),
     'security_groups' => count_of("SELECT COUNT(*) c FROM securitygroups WHERE deleted = 0"),
     'roles' => count_of("SELECT COUNT(*) c FROM acl_roles WHERE deleted = 0"),
@@ -227,7 +293,7 @@ function site_list($in) {
 }
 
 /** Remove for good the cases a test run left ("Webship test …"), their updates and their security group records with them,
- * and the updates of the default users whose case is empty (always says how many). */
+ * the updates of the default users whose case is empty, and their saved Cases list filter (always says how many). */
 function tidy($in) {
   global $db;
   $gone = 0;
@@ -256,7 +322,39 @@ function tidy($in) {
     $db->query("DELETE FROM aop_case_updates WHERE id = '$id'");
   }
   say('Removed ' . count($orphans) . ' update(s) of the default users whose case is empty.');
-  if (!$gone && !$orphans) { say('Nothing a test run left.'); }
+  // The default users' saved Cases list filter, back to none: a test run's search left there would show the next
+  // person a filtered list. Only the Cases list's, only the default users'.
+  $reset = 0;
+  $filtered = filtered_default_users();
+  if ($filtered) {
+    // A copy of the rows about to change, first (only its owner reads it; the last tidy's only), and the rows back from
+    // it when an edit fails.
+    $copy = array();
+    foreach ($filtered as [$rowId]) { $copy[$rowId] = stored_preferences_row($rowId); }
+    $dir = dirname($GLOBALS['root']) . '/.webship-suitecrm';
+    $old = umask(077);
+    if (!is_dir($dir) && !mkdir($dir, 0700, true)) { umask($old); site_fail("no folder for the copy of the preferences ($dir): nothing was changed"); }
+    $file = "$dir/preferences-before-tidy.json";
+    $written = file_put_contents($file, json_encode($copy));
+    umask($old);
+    if ($written === false) { site_fail("the copy of the preferences could not be written ($file): nothing was changed"); }
+    chmod($file, 0600);
+    foreach ($filtered as [$rowId, $prefs, $ui]) {
+      // Only that entry of "ui" goes; every other preference of the user stays as it was.
+      unset($ui['cases-listview-current-filters']);
+      $prefs['ui'] = json_encode($ui);
+      $ok = $db->query("UPDATE user_preferences SET contents = " . $db->quoted(base64_encode(serialize($prefs))) . " WHERE id = " . $db->quoted($rowId), false);
+      if (!$ok) {
+        foreach ($copy as $id => $contents) {
+          if ($contents !== null) { $db->query("UPDATE user_preferences SET contents = " . $db->quoted($contents) . " WHERE id = " . $db->quoted($id), false); }
+        }
+        site_fail("a saved list filter could not be reset: the preferences are back from $file");
+      }
+      $reset++;
+    }
+  }
+  say("Reset the saved Cases list filter of $reset default user(s).");
+  if (!$gone && !$orphans && !$reset) { say('Nothing a test run left.'); }
 }
 
 /** The OAuth2 clients of a person's dashboard connection, by their name. */
@@ -312,6 +410,6 @@ function api_client_remove($in) {
 }
 
 $verbs = array('accounts' => 'accounts', 'cancel' => 'cancel', 'sample' => 'sample', 'counts' => 'counts', 'list' => 'site_list',
-  'tidy' => 'tidy', 'api-client' => 'api_client', 'api-client-remove' => 'api_client_remove');
+  'tidy' => 'tidy', 'api-client' => 'api_client', 'api-client-remove' => 'api_client_remove', 'preference-keys' => 'preference_keys');
 if (!isset($verbs[$verb])) { site_fail("no verb '$verb' (" . implode(', ', array_keys($verbs)) . ')'); }
 call_user_func($verbs[$verb], $in);
