@@ -302,6 +302,10 @@ request's headers; the pack rethrows its first line only.)
 The logo is SuiteCRM's own, as its pages show it (`public/dist/themes/suite8/images/suitecrm_logo.png` of SuiteCRM's
 release). It names the platform the pack tests.
 
+## Sponsor
+
+Webship-js, its step packs, Webship Workspace and its plugins are free and open source. If they help your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps them working with every new release of the platforms they test.
+
 ## License
 
 MIT (see `LICENSE`). SuiteCRM itself is AGPL-3.0: the pack carries none of its code (the build fetches its release).
