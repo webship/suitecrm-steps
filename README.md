@@ -4,6 +4,10 @@
 
 [![Test](https://github.com/webship/suitecrm-steps/actions/workflows/test.yml/badge.svg)](https://github.com/webship/suitecrm-steps/actions/workflows/test.yml)
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship-js/suitecrm-steps) · [GitHub](https://github.com/webship/suitecrm-steps) · [Issues](https://github.com/webship/suitecrm-steps/issues) · [Releases](https://github.com/webship/suitecrm-steps/releases) · [Docs](https://webship.co/docs/webship-js/2.0.x/suitecrm-step-definitions) · [Webship-js](https://webship.co/docs/webship-js/2.0.x)
+<!-- links:end -->
+
 Cucumber step definitions for testing SuiteCRM 8, the open-source CRM, with
 [webship-js](https://webship.co/docs/webship-js/2.0.x), a BDD browser automation harness built on Playwright and
 Cucumber-js. The pack covers the cases of a CRM:
@@ -133,6 +137,16 @@ npx cucumber-js tests/features/cases.feature       # one feature
 CUCUMBER_TAGS=@permissions npx cucumber-js         # one tag
 ```
 
+## Install
+
+```bash
+npm install --save-dev webship-js @webship-js/suitecrm-steps
+```
+
+Then add its steps to `cucumber.js`, after those of webship-js, as in [From nothing to a green run](#from-nothing-to-a-green-run).
+
+In the [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x) (container-based, DDEV by default), the [`@webship.co/workspace-suitecrm`](https://webship.co/docs/webship-workspace/1.0.x/plugins/suitecrm) plugin builds a site and wires this pack into its tests: see [its Install section](https://github.com/webship/workspace-suitecrm#install).
+
 ## Steps
 
 ### Test content
@@ -250,6 +264,19 @@ No scenario turns JavaScript errors off.
   cases unfiltered.
 - **A new user meets a setup wizard first** unless its preferences say otherwise: the build sets them as SuiteCRM's own
   user form does.
+
+## Users and roles
+
+The accounts this suite signs in as, each with a real role of SuiteCRM (the build makes them with its own tools).
+
+| User | Role in SuiteCRM | What they can do |
+| --- | --- | --- |
+| `owner` | Admin user | Everything |
+| `developer` | Regular user, custom role Case agent (Security Group Support) | Works Support cases |
+| `sales` | Regular user, custom role Case agent (Security Group Sales) | Works Sales records |
+| `viewer` | Regular user, custom read-only role | Reads cases |
+
+Roles as SuiteCRM documents them: https://docs.suitecrm.com/admin/administration-panel/users/
 
 ## Test users
 
